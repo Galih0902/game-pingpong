@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <title>AR Hand Tennis - Pro Edition by Galih Guru TIK</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet" />
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+        font-family: "Orbitron", sans-serif;
+        color: white;
+      }
+      video {
+        display: none;
+      }
+      canvas {
+        width: 100vw;
+        height: 100vh;
+        background: #000;
+      }
+
+      /* Menu Overlay */
+      #menu-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.95);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 100;
+        overflow-y: auto;
+      }
+      .menu-content {
+        background: #111;
+        padding: 30px;
+        border: 2px solid #00f2ff;
+        border-radius: 20px;
+        text-align: center;
+        box-shadow: 0 0 30px #00f2ff;
+        max-width: 500px;
+        width: 90%;
+      }
+      input {
+        background: #222;
+        border: 1px solid #00f2ff;
+        color: white;
+        padding: 8px;
+        font-family: "Orbitron";
+        margin: 5px;
+        text-align: center;
+        width: 80%;
+      }
+      .setting-label {
+        font-size: 12px;
+        color: #00f2ff;
+        margin-top: 15px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+      button {
+        background: transparent;
+        border: 1px solid #00f2ff;
+        color: #00f2ff;
+        padding: 8px 15px;
+        font-family: "Orbitron";
+        cursor: pointer;
+        margin: 3px;
+        transition: 0.3s;
+        font-size: 11px;
+      }
+      button:hover,
+      button.active {
+        background: #00f2ff;
+        color: black;
+      }
+      .start-btn {
+        font-size: 20px;
+        margin-top: 25px;
+        width: 100%;
+        border-width: 3px;
+        color: white;
+        border-color: white;
+      }
+      .start-btn:hover {
+        background: white;
+        color: black;
+      }
+
+      /* UI Game */
+      #ui-layer {
+        position: absolute;
+        width: 100%;
+        top: 20px;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        pointer-events: none;
+      }
+      .score-box {
+        display: flex;
+        gap: 50px;
+        font-size: 50px;
+        text-shadow: 0 0 15px #00f2ff;
+      }
+      .names {
+        position: absolute;
+        width: 100%;
+        display: flex;
+        justify-content: space-around;
+        top: 80px;
+        font-size: 14px;
+        color: #00f2ff;
+      }
+
+      #pause-msg,
+      #win-msg {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 40px;
+        text-align: center;
+        display: none;
+        z-index: 60;
+        padding: 20px 40px;
+        background: rgba(0, 0, 0, 0.8);
+        border-radius: 10px;
+      }
+      #pause-msg {
+        color: #ffea00;
+        border: 2px solid #ffea00;
+      }
+      #win-msg {
+        color: #00ff88;
+        border: 2px solid #00ff88;
+        text-shadow: 0 0 20px #00ff88;
+      }
+
+      #credits {
+        position: absolute;
+        bottom: 20px;
+        width: 100%;
+        text-align: center;
+        font-size: 16px;
+        letter-spacing: 2px;
+        pointer-events: none;
+        text-shadow: 0 0 10px #00f2ff;
+        animation: flicker 2s infinite;
+      }
+      #credits span {
+        color: #00f2ff;
+        font-weight: bold;
+      }
+      @keyframes flicker {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.6;
+        }
+      }
+
+      #btn-reset {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        pointer-events: auto;
+        display: none;
+        z-index: 50;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="menu-overlay">
+      <div class="menu-content">
+        <h1 style="color: #00f2ff; margin: 0">AR TENNIS PRO</h1>
+        <p style="font-size: 10px; margin-bottom: 20px">DESIGNED BY GALIH GURU TIK</p>
+
+        <input type="text" id="p1Name" placeholder="Player Kiri" value="PLAYER 1" />
+        <input type="text" id="p2Name" placeholder="Player Kanan" value="PLAYER 2" />
+
+        <div class="setting-label">Mode Rintangan (Tengah)</div>
+        <div>
+          <button onclick="setObstacle('none')" class="obs-btn active" id="obs-none">TANPA</button>
+          <button onclick="setObstacle('static')" class="obs-btn" id="obs-static">DIAM</button>
+          <button onclick="setObstacle('moving')" class="obs-btn" id="obs-moving">BERGERAK</button>
+        </div>
+
+        <div class="setting-label">Jumlah Bola</div>
+        <div>
+          <button onclick="setBalls(1)" class="ball-btn active" id="b1">1 BOLA</button>
+          <button onclick="setBalls(2)" class="ball-btn" id="b2">2 BOLA</button>
+          <button onclick="setBalls(3)" class="ball-btn" id="b3">3 BOLA</button>
+        </div>
+
+        <div class="setting-label">Target Menang (Poin)</div>
+        <div>
+          <button onclick="setWinPoint(5)" class="win-btn" id="w5">5</button>
+          <button onclick="setWinPoint(10)" class="win-btn active" id="w10">10</button>
+          <button onclick="setWinPoint(20)" class="win-btn" id="w20">20</button>
+        </div>
+
+        <div class="setting-label">Kecepatan Bola</div>
+        <div>
+          <button onclick="setSpeed(3)" class="speed-btn" id="s3">LAMBAT</button>
+          <button onclick="setSpeed(6)" class="speed-btn active" id="s6">NORMAL</button>
+          <button onclick="setSpeed(10)" class="speed-btn" id="s10">CEPAT</button>
+        </div>
+
+        <button class="start-btn" onclick="startGame()">MULAI GAME</button>
+      </div>
+    </div>
+
+    <div id="pause-msg">PAUSED</div>
+    <div id="win-msg">
+      <div id="winner-name">PLAYER 1 WINS!</div>
+      <p style="font-size: 14px; color: #fff; margin: 10px 0">Foto kemenangan otomatis tersimpan!</p>
+      <button onclick="location.reload()" style="font-size: 18px; margin-top: 20px; border-color: white; color: white">MAIN LAGI</button>
+    </div>
+
+    <button id="btn-reset" onclick="location.reload()">RESET</button>
+
+    <div id="ui-layer">
+      <div class="score-box">
+        <span id="txtScoreL">0</span>
+        <span>-</span>
+        <span id="txtScoreR">0</span>
+      </div>
+      <div class="names">
+        <span id="displayNameL">PLAYER 1</span>
+        <span id="displayNameR">PLAYER 2</span>
+      </div>
+    </div>
+
+    <div id="credits">KEREN BUATAN <span>GALIH GURU TIK</span></div>
+
+    <video id="webcam"></video>
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+      const video = document.getElementById("webcam");
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      let scoreL = 0,
+        scoreR = 0;
+      let ballCount = 1,
+        winTarget = 10,
+        baseSpeed = 6;
+
+      // State Baru untuk Obstacle
+      let obstacleMode = "none"; // none, static, moving
+      let obstacle = { x: 375, y: 250, w: 50, h: 100, dy: 3 };
+
+      let balls = [];
+      let gameRunning = false,
+        isPaused = false,
+        isGameOver = false;
+      let audioCtx;
+
+      const w = 800,
+        h = 600;
+      canvas.width = w;
+      canvas.height = h;
+
+      let paddleL = { x: 40, y: h / 2, targetY: h / 2, w: 15, h: 100 };
+      let paddleR = { x: w - 40, y: h / 2, targetY: h / 2, w: 15, h: 100 };
+
+      // Keyboard Space for Pause
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space" && gameRunning && !isGameOver) {
+          isPaused = !isPaused;
+          document.getElementById("pause-msg").style.display = isPaused ? "block" : "none";
+        }
+      });
+
+      // Setup Functions
+      function setObstacle(mode) {
+        obstacleMode = mode;
+        updateActiveBtn("obs-btn", "obs-" + mode);
+      }
+      function setBalls(n) {
+        ballCount = n;
+        updateActiveBtn("ball-btn", "b" + n);
+      }
+      function setWinPoint(n) {
+        winTarget = n;
+        updateActiveBtn("win-btn", "w" + n);
+      }
+      function setSpeed(n) {
+        baseSpeed = n;
+        updateActiveBtn("speed-btn", "s" + n);
+      }
+      function updateActiveBtn(cls, id) {
+        document.querySelectorAll("." + cls).forEach((b) => b.classList.remove("active"));
+        document.getElementById(id).classList.add("active");
+      }
+
+      function startGame() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        document.getElementById("displayNameL").innerText = document.getElementById("p1Name").value;
+        document.getElementById("displayNameR").innerText = document.getElementById("p2Name").value;
+        for (let i = 0; i < ballCount; i++) balls.push(createBall());
+        document.getElementById("menu-overlay").style.display = "none";
+        document.getElementById("ui-layer").style.display = "flex";
+        document.getElementById("btn-reset").style.display = "block";
+        gameRunning = true;
+        camera.start();
+      }
+
+      function createBall() {
+        return {
+          x: w / 2,
+          y: h / 2,
+          dx: Math.random() > 0.5 ? baseSpeed : -baseSpeed,
+          dy: Math.random() > 0.5 ? baseSpeed - 1 : -(baseSpeed - 1),
+          radius: 10,
+          trail: [],
+        };
+      }
+
+      function playSound(freq) {
+        if (!audioCtx || isPaused || isGameOver) return;
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.frequency.value = freq;
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.1);
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start();
+        o.stop(audioCtx.currentTime + 0.1);
+      }
+
+      // Fungsi Baru: Ambil Foto
+      function takeSnapshot() {
+        const link = document.createElement("a");
+        link.download = `kemenangan-${Date.now()}.png`;
+        link.href = canvas.toDataURL();
+        link.click();
+      }
+
+      const hands = new Hands({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` });
+      hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.7 });
+      hands.onResults(onResults);
+
+      const camera = new Camera(video, {
+        onFrame: async () => {
+          await hands.send({ image: video });
+        },
+        width: w,
+        height: h,
+      });
+
+      function onResults(results) {
+        if (!gameRunning || isGameOver) return;
+        ctx.save();
+        ctx.clearRect(0, 0, w, h);
+        ctx.translate(w, 0);
+        ctx.scale(-1, 1);
+        // Canvas sekarang menggambar video secara penuh agar bisa di-snapshot
+        ctx.globalAlpha = 0.5;
+        ctx.drawImage(results.image, 0, 0, w, h);
+        ctx.restore();
+
+        if (!isPaused && results.multiHandLandmarks) {
+          results.multiHandLandmarks.forEach((landmarks) => {
+            const x = 1 - landmarks[8].x;
+            const y = landmarks[8].y * h;
+            if (x < 0.5) paddleL.targetY = y;
+            else paddleR.targetY = y;
+          });
+        }
+        if (!isPaused) update();
+        draw();
+      }
+
+      function update() {
+        paddleL.y += (paddleL.targetY - paddleL.y) * 0.2;
+        paddleR.y += (paddleR.targetY - paddleR.y) * 0.2;
+
+        // Logika Gerak Obstacle
+        if (obstacleMode === "moving") {
+          obstacle.y += obstacle.dy;
+          if (obstacle.y < 50 || obstacle.y > h - 150) obstacle.dy *= -1;
+        }
+
+        balls.forEach((b) => {
+          b.x += b.dx;
+          b.y += b.dy;
+          b.trail.push({ x: b.x, y: b.y });
+          if (b.trail.length > 8) b.trail.shift();
+
+          if (b.y < 0 || b.y > h) {
+            b.dy *= -1;
+            playSound(300);
+          }
+
+          // Pantulan Paddle
+          if (b.x < 60 && b.y > paddleL.y - 50 && b.y < paddleL.y + 50) {
+            b.dx = Math.abs(b.dx) * 1.05;
+            playSound(600);
+          }
+          if (b.x > w - 60 && b.y > paddleR.y - 50 && b.y < paddleR.y + 50) {
+            b.dx = -Math.abs(b.dx) * 1.05;
+            playSound(600);
+          }
+
+          // Pantulan Obstacle
+          if (obstacleMode !== "none") {
+            if (b.x > obstacle.x && b.x < obstacle.x + obstacle.w && b.y > obstacle.y && b.y < obstacle.y + obstacle.h) {
+              b.dx *= -1;
+              playSound(400);
+            }
+          }
+
+          if (b.x < 0) {
+            scoreR++;
+            checkWin();
+            resetSingleBall(b);
+            notifyScore("scoreR");
+          }
+          if (b.x > w) {
+            scoreL++;
+            checkWin();
+            resetSingleBall(b);
+            notifyScore("scoreL");
+          }
+        });
+      }
+
+      function checkWin() {
+        let winner = "";
+        if (scoreL >= winTarget) winner = document.getElementById("p1Name").value;
+        if (scoreR >= winTarget) winner = document.getElementById("p2Name").value;
+
+        if (winner !== "") {
+          isGameOver = true;
+          document.getElementById("winner-name").innerText = winner + " MENANG!";
+          document.getElementById("win-msg").style.display = "block";
+          playSound(800);
+          // Ambil foto otomatis setelah delay singkat agar UI pemenang muncul
+          setTimeout(takeSnapshot, 500);
+        }
+      }
+
+      function resetSingleBall(b) {
+        Object.assign(b, createBall());
+      }
+
+      function notifyScore(side) {
+        playSound(150);
+        const el = side === "scoreL" ? "txtScoreL" : "txtScoreR";
+        document.getElementById(el).innerText = side === "scoreL" ? scoreL : scoreR;
+        gsap.fromTo("#" + el, { scale: 2 }, { scale: 1, duration: 0.4 });
+      }
+
+      function draw() {
+        ctx.save();
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = "#00f2ff";
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(paddleL.x, paddleL.y - 50, paddleL.w, paddleL.h);
+        ctx.fillRect(paddleR.x, paddleR.y - 50, paddleR.w, paddleR.h);
+        ctx.restore();
+
+        // Gambar Obstacle
+        if (obstacleMode !== "none") {
+          ctx.save();
+          ctx.shadowBlur = 20;
+          ctx.shadowColor = "#ff0055";
+          ctx.fillStyle = "#ff0055";
+          ctx.fillRect(obstacle.x, obstacle.y, obstacle.w, obstacle.h);
+          ctx.strokeStyle = "white";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(obstacle.x, obstacle.y, obstacle.w, obstacle.h);
+          ctx.restore();
+        }
+
+        balls.forEach((b) => {
+          b.trail.forEach((t, i) => {
+            ctx.globalAlpha = (i / 8) * 0.3;
+            ctx.beginPath();
+            ctx.arc(t.x, t.y, b.radius * (i / 8), 0, Math.PI * 2);
+            ctx.fillStyle = "#00f2ff";
+            ctx.fill();
+          });
+          ctx.save();
+          ctx.shadowBlur = 20;
+          ctx.shadowColor = "#00f2ff";
+          ctx.globalAlpha = 1;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+          ctx.fillStyle = "#fff";
+          ctx.fill();
+          ctx.restore();
+        });
+      }
+    </script>
+  </body>
+</html>
